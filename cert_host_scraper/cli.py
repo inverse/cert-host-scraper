@@ -11,7 +11,7 @@ import click
 from requests import RequestException
 from rich import box
 from rich.console import Console
-from rich.progress import Progress, SpinnerColumn, TextColumn
+from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
 from cert_host_scraper.prober_error import ProbeStatus
@@ -232,7 +232,13 @@ def search(
 
     if show_progress:
         click.echo(f"Using {provider} results for {search}")
-        with Progress(transient=True) as progress:
+        with Progress(
+            TextColumn("[progress.description]{task.description}"),
+            BarColumn(),
+            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+            TextColumn("({task.completed}/{task.total})"),
+            transient=True,
+        ) as progress:
             task_id = progress.add_task("Checking URLs", total=len(urls))
             scraped_results = process_urls(
                 urls,
