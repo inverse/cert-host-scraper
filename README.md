@@ -38,7 +38,13 @@ cert-host-scraper search your-domain.com
 
 There are additional options that can be provided to change this behaviour and result filtering.
 
-Pass `--help` to this command for a full list of options.
+To only list the URLs found in the certificate transparency log, without probing each one, use the `list` command:
+
+```bash
+cert-host-scraper list your-domain.com
+```
+
+Pass `--help` to either command for a full list of options.
 
 ## Development
 

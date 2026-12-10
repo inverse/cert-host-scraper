@@ -7,7 +7,7 @@ from click.testing import CliRunner
 from requests import RequestException
 
 from cert_host_scraper import __version__
-from cert_host_scraper.cli import cli, search
+from cert_host_scraper.cli import cli, list_urls, search
 from cert_host_scraper.prober_error import ProbeStatus
 from cert_host_scraper.scraper import UrlResult
 
@@ -290,6 +290,35 @@ class TestSearchSuccess(TestCase):
         self.assertEqual(len(output_json), 1)
         self.assertEqual(output_json[0]["url"], "https://example-error.com")
         self.assertEqual(output_json[0]["probe_error"], "timeout")
+
+
+class TestList(TestCase):
+    @patch("cert_host_scraper.cli.process_urls")
+    @patch("cert_host_scraper.providers.Provider.fetch_urls")
+    def test_list_text_sorted_without_probing(
+        self, mock_fetch_urls: Mock, mock_process_urls: Mock
+    ):
+        mock_fetch_urls.return_value = ["https://b.com", "https://a.com"]
+        result = CliRunner().invoke(list_urls, ["https://www.example.com"])
+
+        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(result.stdout, "https://a.com\nhttps://b.com\n")
+        self.assertEqual(mock_fetch_urls.call_args.args[0], "example.com")
+        mock_process_urls.assert_not_called()
+
+    @patch("cert_host_scraper.providers.Provider.fetch_urls")
+    def test_list_json(self, mock_fetch_urls: Mock):
+        mock_fetch_urls.return_value = ["https://b.com", "https://a.com"]
+        result = CliRunner().invoke(list_urls, ["example.com", "--output", "json"])
+
+        self.assertEqual(result.exit_code, 0)
+        self.assertEqual(json.loads(result.output), ["https://a.com", "https://b.com"])
+
+    @patch("cert_host_scraper.providers.Provider.fetch_urls")
+    def test_list_network_error(self, mock_fetch_urls: Mock):
+        mock_fetch_urls.side_effect = RequestException()
+        result = CliRunner().invoke(list_urls, ["example.com"])
+        self.assertEqual(result.exit_code, 1)
 
 
 class TestCliGroup(TestCase):
