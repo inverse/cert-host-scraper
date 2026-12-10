@@ -186,6 +186,65 @@ class TestSearchCertificates(TestCase):
             self.assertIn("error", result_json)
             self.assertEqual(result_json["results"], [])
 
+    def test_search_certificates_empty_domain(self):
+        """Test search with empty domain."""
+        result = _search_certificates(
+            domain="",
+            provider="crt.sh",
+        )
+
+        result_json = json.loads(result)
+        self.assertIn("error", result_json)
+        self.assertIn("Domain is required", result_json["error"])
+        self.assertEqual(result_json["results"], [])
+
+    def test_search_certificates_provider_init_error(self):
+        """Test search with provider initialization error."""
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {"crt.sh": Mock(side_effect=RuntimeError("Connection failed"))},
+        ):
+            result = _search_certificates(
+                domain="example.com",
+                provider="crt.sh",
+            )
+
+            result_json = json.loads(result)
+            self.assertIn("error", result_json)
+            self.assertIn("Failed to initialize provider", result_json["error"])
+            self.assertEqual(result_json["results"], [])
+
+    def test_search_certificates_logs_domain_and_provider(self):
+        """Test that search logs domain and provider at start."""
+        with (
+            patch("cert_host_scraper.mcp_server.logger") as mock_logger,
+            patch(
+                "cert_host_scraper.mcp_server.PROVIDERS",
+                {"crt.sh": Mock(return_value=create_mock_provider([]))},
+            ),
+        ):
+            _search_certificates(
+                domain="example.com",
+                provider="crt.sh",
+            )
+
+            # Verify logger.info was called
+            mock_logger.info.assert_called()
+            call_args = str(mock_logger.info.call_args)
+            self.assertIn("example.com", call_args)
+            self.assertIn("crt.sh", call_args)
+
+    def test_search_certificates_logs_validation_warning(self):
+        """Test that search logs warning for empty domain."""
+        with patch("cert_host_scraper.mcp_server.logger") as mock_logger:
+            _search_certificates(
+                domain="",
+                provider="crt.sh",
+            )
+
+            # Verify logger.warning was called for empty domain
+            mock_logger.warning.assert_called()
+
 
 class TestListCertificates(TestCase):
     """Tests for list_certificates tool."""
@@ -273,6 +332,65 @@ class TestListCertificates(TestCase):
             result_json = json.loads(result)
             self.assertIn("error", result_json)
             self.assertEqual(result_json["urls"], [])
+
+    def test_list_certificates_empty_domain(self):
+        """Test list with empty domain."""
+        result = _list_certificates(
+            domain="",
+            provider="crt.sh",
+        )
+
+        result_json = json.loads(result)
+        self.assertIn("error", result_json)
+        self.assertIn("Domain is required", result_json["error"])
+        self.assertEqual(result_json["urls"], [])
+
+    def test_list_certificates_provider_init_error(self):
+        """Test list with provider initialization error."""
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {"crt.sh": Mock(side_effect=RuntimeError("Connection failed"))},
+        ):
+            result = _list_certificates(
+                domain="example.com",
+                provider="crt.sh",
+            )
+
+            result_json = json.loads(result)
+            self.assertIn("error", result_json)
+            self.assertIn("Failed to initialize provider", result_json["error"])
+            self.assertEqual(result_json["urls"], [])
+
+    def test_list_certificates_logs_domain_and_provider(self):
+        """Test that list logs domain and provider at start."""
+        with (
+            patch("cert_host_scraper.mcp_server.logger") as mock_logger,
+            patch(
+                "cert_host_scraper.mcp_server.PROVIDERS",
+                {"crt.sh": Mock(return_value=create_mock_provider([]))},
+            ),
+        ):
+            _list_certificates(
+                domain="example.com",
+                provider="crt.sh",
+            )
+
+            # Verify logger.info was called
+            mock_logger.info.assert_called()
+            call_args = str(mock_logger.info.call_args)
+            self.assertIn("example.com", call_args)
+            self.assertIn("crt.sh", call_args)
+
+    def test_list_certificates_logs_validation_warning(self):
+        """Test that list logs warning for empty domain."""
+        with patch("cert_host_scraper.mcp_server.logger") as mock_logger:
+            _list_certificates(
+                domain="",
+                provider="crt.sh",
+            )
+
+            # Verify logger.warning was called for empty domain
+            mock_logger.warning.assert_called()
 
 
 class TestServerCreation(TestCase):

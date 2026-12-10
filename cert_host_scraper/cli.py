@@ -8,13 +8,16 @@ from importlib.metadata import version
 
 __version__ = version("cert-host-scraper")
 
+import anyio
 import click
+from mcp.server.stdio import stdio_server
 from requests import RequestException
 from rich import box
 from rich.console import Console
 from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
+from cert_host_scraper.mcp_server import create_server
 from cert_host_scraper.prober_error import ProbeStatus
 from cert_host_scraper.providers import CertKit, CrtSh, Provider
 from cert_host_scraper.scraper import (
@@ -294,6 +297,24 @@ def list_urls(search: str, clean: bool, strip: bool, provider: str, output: str)
     else:
         for url in urls:
             click.echo(url)
+
+
+@cli.command()
+@click.option("--stdio", is_flag=True, help="Use stdio transport for MCP server")
+def mcp(stdio: bool):
+    """Run the MCP (Model Context Protocol) server."""
+    if not stdio:
+        click.echo("Error: --stdio flag is required", err=True)
+        sys.exit(1)
+
+    async def serve():
+        server = create_server()
+        async with stdio_server() as (read_stream, write_stream):
+            await server.run(
+                read_stream, write_stream, server.create_initialization_options()
+            )
+
+    anyio.run(serve)
 
 
 if __name__ == "__main__":  # pragma: no cover

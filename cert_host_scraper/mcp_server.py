@@ -22,6 +22,29 @@ PROVIDERS = {
 }
 
 
+def _error_response(error: str, is_search: bool = True) -> str:
+    """Create standardized error response JSON."""
+    if is_search:
+        return json.dumps({"error": error, "results": [], "summary": ""})
+    return json.dumps({"error": error, "urls": []})
+
+
+def _validate_params(domain: str, provider: str, is_search: bool = True) -> str | None:
+    """Validate common parameters. Returns error JSON if invalid, None if valid."""
+    if not domain:
+        logger.warning("Domain validation failed: domain is empty")
+        return _error_response("Domain is required", is_search)
+
+    if provider not in PROVIDERS:
+        logger.warning(f"Provider validation failed: unknown provider '{provider}'")
+        return _error_response(
+            f"Unknown provider: {provider}. Must be one of: crt.sh, certkit.io",
+            is_search,
+        )
+
+    return None
+
+
 def _build_search_certificates_tool() -> Tool:
     """Define the search_certificates tool."""
     return Tool(
@@ -108,17 +131,26 @@ def _search_certificates(
     filter_error: str | None = None,
 ) -> str:
     """Search certificates and probe URLs."""
-    try:
-        if provider not in PROVIDERS:
-            return json.dumps(
-                {
-                    "error": f"Unknown provider: {provider}. Must be one of: crt.sh, certkit.io",
-                    "results": [],
-                    "summary": "",
-                }
-            )
+    logger.info(f"Searching certificates for domain={domain} with provider={provider}")
 
+    # Validate parameters
+    error = _validate_params(domain, provider, is_search=True)
+    if error:
+        return error
+
+    try:
         provider_cls = PROVIDERS[provider]()
+    except Exception as e:
+        logger.error(f"Failed to initialize provider {provider}: {e}", exc_info=True)
+        return json.dumps(
+            {
+                "error": f"Failed to initialize provider {provider}: {e}",
+                "results": [],
+                "summary": "",
+            }
+        )
+
+    try:
         options = Options(timeout=timeout, clean=False)
 
         # Fetch URLs from the provider
@@ -171,7 +203,7 @@ def _search_certificates(
         )
 
     except Exception as e:
-        logger.exception("Error in search_certificates")
+        logger.error("Unhandled exception in search_certificates", exc_info=True)
         return json.dumps(
             {
                 "error": str(e),
@@ -188,16 +220,25 @@ def _list_certificates(
     strip: bool = False,
 ) -> str:
     """List certificate URLs without probing."""
-    try:
-        if provider not in PROVIDERS:
-            return json.dumps(
-                {
-                    "error": f"Unknown provider: {provider}. Must be one of: crt.sh, certkit.io",
-                    "urls": [],
-                }
-            )
+    logger.info(f"Listing certificates for domain={domain} with provider={provider}")
 
+    # Validate parameters
+    error = _validate_params(domain, provider, is_search=False)
+    if error:
+        return error
+
+    try:
         provider_cls = PROVIDERS[provider]()
+    except Exception as e:
+        logger.error(f"Failed to initialize provider {provider}: {e}", exc_info=True)
+        return json.dumps(
+            {
+                "error": f"Failed to initialize provider {provider}: {e}",
+                "urls": [],
+            }
+        )
+
+    try:
         options = Options(timeout=0, clean=clean)
 
         # Fetch URLs from the provider
@@ -214,7 +255,7 @@ def _list_certificates(
         )
 
     except Exception as e:
-        logger.exception("Error in list_certificates")
+        logger.error("Unhandled exception in list_certificates", exc_info=True)
         return json.dumps(
             {
                 "error": str(e),
