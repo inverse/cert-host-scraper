@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
+from collections.abc import Callable
 from importlib.metadata import version
 
 __version__ = version("cert-host-scraper")
@@ -154,11 +155,48 @@ PROVIDERS = {
 def _fetch_urls_with_spinner(
     provider: Provider, search: str, options: Options
 ) -> list[str]:
+    # stderr keeps stdout clean for piping.
     with Progress(
-        SpinnerColumn(), TextColumn("{task.description}"), transient=True
+        SpinnerColumn(),
+        TextColumn("{task.description}"),
+        console=Console(stderr=True),
+        transient=True,
     ) as progress:
         progress.add_task(f"Searching for {search}", total=None)
         return provider.fetch_urls(search, options)
+
+
+def _fetch(
+    search: str, provider: str, options: Options, show_progress: bool
+) -> list[str]:
+    source = PROVIDERS[provider]()
+    fetch = _fetch_urls_with_spinner if show_progress else Provider.fetch_urls
+    try:
+        return fetch(source, search, options)
+    except RequestException as e:
+        click.echo(f"Failed to search for results: {e}")
+        sys.exit(1)
+
+
+def _source_options(f: Callable) -> Callable:
+    """Arguments shared by every command that queries a CT log."""
+    f = click.option(
+        "--provider",
+        type=click.Choice(sorted(PROVIDERS)),
+        required=False,
+        default="certkit.io",
+        help="Certificate transparency source to search",
+    )(f)
+    f = click.option(
+        "--strip/--no-strip",
+        is_flag=True,
+        help="Remove protocol and leading www from search",
+        default=True,
+    )(f)
+    f = click.option(
+        "--clean/--no-clean", is_flag=True, help="Clean wildcard results", default=True
+    )(f)
+    return click.argument("search")(f)
 
 
 @click.group()
@@ -170,7 +208,7 @@ def cli(debug: bool):
 
 
 @cli.command()
-@click.argument("search")
+@_source_options
 @click.option(
     "--result",
     help="HTTP status code or failure class (dns, tls, refused, timeout, other) to filter on",
@@ -178,41 +216,25 @@ def cli(debug: bool):
 )
 @click.option("--timeout", help="Seconds before timing out on each request", default=2)
 @click.option(
-    "--clean/--no-clean", is_flag=True, help="Clean wildcard results", default=True
-)
-@click.option(
-    "--strip/--no-strip",
-    is_flag=True,
-    help="Remove protocol and leading www from search",
-    default=True,
-)
-@click.option(
     "--batch-size",
     help="Number of URLs to process at once",
     default=20,
-)
-@click.option(
-    "--provider",
-    type=click.Choice(sorted(PROVIDERS)),
-    required=False,
-    default="certkit.io",
-    help="Certificate transparency source to search",
 )
 @click.option(
     "--output", type=click.Choice(Output.values()), required=False, default="table"
 )
 def search(
     search: str,
-    result: int | ProbeStatus,
-    timeout: int,
     clean: bool,
     strip: bool,
-    batch_size: int,
     provider: str,
+    result: int | ProbeStatus,
+    timeout: int,
+    batch_size: int,
     output: str,
 ):
     """
-    Search the certificate transparency log.
+    Search the certificate transparency log and probe each URL.
     """
     if strip:
         search = strip_url(search)
@@ -221,14 +243,7 @@ def search(
     show_progress = output == Output.TABLE
 
     options = Options(timeout, clean)
-    source = PROVIDERS[provider]()
-    fetch = _fetch_urls_with_spinner if show_progress else Provider.fetch_urls
-
-    try:
-        urls = fetch(source, search, options)
-    except RequestException as e:
-        click.echo(f"Failed to search for results: {e}")
-        sys.exit(1)
+    urls = _fetch(search, provider, options, show_progress)
 
     if show_progress:
         click.echo(f"Using {provider} results for {search}")
@@ -256,6 +271,29 @@ def search(
         display = results.scraped
 
     render(display)
+
+
+@cli.command("list")
+@_source_options
+@click.option(
+    "--output", type=click.Choice(["text", "json"]), required=False, default="text"
+)
+def list_urls(search: str, clean: bool, strip: bool, provider: str, output: str):
+    """
+    List URLs from the certificate transparency log without probing them.
+    """
+    if strip:
+        search = strip_url(search)
+
+    # Providers only read `clean`; the probe timeout is unused here.
+    options = Options(timeout=0, clean=clean)
+    urls = sorted(_fetch(search, provider, options, show_progress=output == "text"))
+
+    if output == "json":
+        click.echo(json.dumps(urls, indent=2))
+    else:
+        for url in urls:
+            click.echo(url)
 
 
 if __name__ == "__main__":  # pragma: no cover
