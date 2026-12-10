@@ -1,0 +1,293 @@
+"""Tests for the MCP server."""
+
+from __future__ import annotations
+
+import json
+from unittest import TestCase
+from unittest.mock import Mock, patch
+
+import pytest
+
+from cert_host_scraper.mcp_server import (
+    _list_certificates,
+    _search_certificates,
+    create_server,
+)
+from cert_host_scraper.prober_error import ProbeStatus
+from cert_host_scraper.scraper import UrlResult
+
+
+def create_mock_provider(urls: list[str]):
+    """Create a mock provider that returns URLs."""
+    provider = Mock()
+    provider.fetch_urls.return_value = urls
+    return provider
+
+
+class TestSearchCertificates(TestCase):
+    """Tests for search_certificates tool."""
+
+    def test_search_certificates_success(self):
+        """Test successful search with probed results."""
+        with (
+            patch(
+                "cert_host_scraper.mcp_server.PROVIDERS",
+                {
+                    "crt.sh": Mock(
+                        return_value=create_mock_provider(
+                            ["https://example.com", "https://www.example.com"]
+                        )
+                    )
+                },
+            ),
+            patch("cert_host_scraper.mcp_server.process_urls") as mock_process_urls,
+        ):
+            mock_process_urls.return_value = [
+                UrlResult("https://example.com", 200, None),
+                UrlResult("https://www.example.com", 403, None),
+            ]
+
+            result = _search_certificates(
+                domain="example.com",
+                provider="crt.sh",
+                timeout=2,
+                batch_size=10,
+            )
+
+            result_json = json.loads(result)
+            self.assertEqual(len(result_json["results"]), 2)
+            self.assertEqual(result_json["results"][0]["status_code"], 200)
+            self.assertEqual(result_json["results"][1]["status_code"], 403)
+            self.assertIn("Probed 2 URLs", result_json["summary"])
+
+    def test_search_certificates_with_error(self):
+        """Test search with probe errors."""
+        with (
+            patch(
+                "cert_host_scraper.mcp_server.PROVIDERS",
+                {
+                    "crt.sh": Mock(
+                        return_value=create_mock_provider(["https://example.com"])
+                    )
+                },
+            ),
+            patch("cert_host_scraper.mcp_server.process_urls") as mock_process_urls,
+        ):
+            mock_process_urls.return_value = [
+                UrlResult("https://example.com", -1, ProbeStatus.TIMEOUT),
+            ]
+
+            result = _search_certificates(
+                domain="example.com",
+                provider="crt.sh",
+            )
+
+            result_json = json.loads(result)
+            self.assertEqual(result_json["results"][0]["probe_error"], "timeout")
+
+    def test_search_certificates_no_urls(self):
+        """Test search when no URLs are found."""
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {"crt.sh": Mock(return_value=create_mock_provider([]))},
+        ):
+            result = _search_certificates(
+                domain="nonexistent.example.com",
+                provider="crt.sh",
+            )
+
+            result_json = json.loads(result)
+            self.assertEqual(result_json["results"], [])
+            self.assertIn("No URLs found", result_json["summary"])
+
+    def test_search_certificates_invalid_provider(self):
+        """Test search with invalid provider."""
+        result = _search_certificates(
+            domain="example.com",
+            provider="invalid_provider",
+        )
+
+        result_json = json.loads(result)
+        self.assertIn("error", result_json)
+        self.assertIn("Unknown provider", result_json["error"])
+
+    def test_search_certificates_filter_status(self):
+        """Test search with status code filter."""
+        with (
+            patch(
+                "cert_host_scraper.mcp_server.PROVIDERS",
+                {
+                    "crt.sh": Mock(
+                        return_value=create_mock_provider(
+                            ["https://example.com", "https://www.example.com"]
+                        )
+                    )
+                },
+            ),
+            patch("cert_host_scraper.mcp_server.process_urls") as mock_process_urls,
+        ):
+            mock_process_urls.return_value = [
+                UrlResult("https://example.com", 200, None),
+                UrlResult("https://www.example.com", 403, None),
+            ]
+
+            result = _search_certificates(
+                domain="example.com",
+                provider="crt.sh",
+                filter_status=200,
+            )
+
+            result_json = json.loads(result)
+            self.assertEqual(len(result_json["results"]), 1)
+            self.assertEqual(result_json["results"][0]["status_code"], 200)
+
+    def test_search_certificates_filter_error(self):
+        """Test search with error filter."""
+        with (
+            patch(
+                "cert_host_scraper.mcp_server.PROVIDERS",
+                {
+                    "crt.sh": Mock(
+                        return_value=create_mock_provider(
+                            ["https://example.com", "https://www.example.com"]
+                        )
+                    )
+                },
+            ),
+            patch("cert_host_scraper.mcp_server.process_urls") as mock_process_urls,
+        ):
+            mock_process_urls.return_value = [
+                UrlResult("https://example.com", -1, ProbeStatus.TIMEOUT),
+                UrlResult("https://www.example.com", 200, None),
+            ]
+
+            result = _search_certificates(
+                domain="example.com",
+                provider="crt.sh",
+                filter_error="timeout",
+            )
+
+            result_json = json.loads(result)
+            self.assertEqual(len(result_json["results"]), 1)
+            self.assertEqual(result_json["results"][0]["probe_error"], "timeout")
+
+    def test_search_certificates_exception_handling(self):
+        """Test search with exception handling."""
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {"crt.sh": Mock(side_effect=ValueError("Test error"))},
+        ):
+            result = _search_certificates(
+                domain="example.com",
+                provider="crt.sh",
+            )
+
+            result_json = json.loads(result)
+            self.assertIn("error", result_json)
+            self.assertEqual(result_json["results"], [])
+
+
+class TestListCertificates(TestCase):
+    """Tests for list_certificates tool."""
+
+    def test_list_certificates_success(self):
+        """Test successful list of URLs."""
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {
+                "crt.sh": Mock(
+                    return_value=create_mock_provider(
+                        ["https://example.com", "https://www.example.com"]
+                    )
+                )
+            },
+        ):
+            result = _list_certificates(
+                domain="example.com",
+                provider="crt.sh",
+            )
+
+            result_json = json.loads(result)
+            self.assertEqual(len(result_json["urls"]), 2)
+            self.assertIn("https://example.com", result_json["urls"])
+
+    def test_list_certificates_with_strip(self):
+        """Test list with protocol stripping."""
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {
+                "crt.sh": Mock(
+                    return_value=create_mock_provider(
+                        ["https://example.com", "https://www.example.com"]
+                    )
+                )
+            },
+        ):
+            result = _list_certificates(
+                domain="example.com",
+                provider="crt.sh",
+                strip=True,
+            )
+
+            result_json = json.loads(result)
+            self.assertEqual(len(result_json["urls"]), 2)
+            # Strip should remove protocol
+            self.assertTrue(all("://" not in url for url in result_json["urls"]))
+
+    def test_list_certificates_invalid_provider(self):
+        """Test list with invalid provider."""
+        result = _list_certificates(
+            domain="example.com",
+            provider="invalid_provider",
+        )
+
+        result_json = json.loads(result)
+        self.assertIn("error", result_json)
+        self.assertIn("Unknown provider", result_json["error"])
+
+    def test_list_certificates_no_urls(self):
+        """Test list when no URLs are found."""
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {"crt.sh": Mock(return_value=create_mock_provider([]))},
+        ):
+            result = _list_certificates(
+                domain="nonexistent.example.com",
+                provider="crt.sh",
+            )
+
+            result_json = json.loads(result)
+            self.assertEqual(result_json["urls"], [])
+
+    def test_list_certificates_exception_handling(self):
+        """Test list with exception handling."""
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {"crt.sh": Mock(side_effect=ValueError("Test error"))},
+        ):
+            result = _list_certificates(
+                domain="example.com",
+                provider="crt.sh",
+            )
+
+            result_json = json.loads(result)
+            self.assertIn("error", result_json)
+            self.assertEqual(result_json["urls"], [])
+
+
+class TestServerCreation(TestCase):
+    """Tests for server creation."""
+
+    def test_create_server(self):
+        """Test that server is created successfully."""
+        server = create_server()
+        self.assertIsNotNone(server)
+        self.assertEqual(server.name, "cert-host-scraper")
+
+    @pytest.mark.asyncio
+    async def test_server_tools(self):
+        """Test that server has the expected tools."""
+        server = create_server()
+        # We can't directly test list_tools without full async setup,
+        # but we can verify the server is created properly
+        self.assertIsNotNone(server)

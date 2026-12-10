@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cert-host-scraper-dev": {
+      "command": "uv",
+      "args": ["run", "cert-host-scraper", "mcp", "--stdio"]
+    }
+  }
+}
