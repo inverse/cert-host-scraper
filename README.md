@@ -45,6 +45,28 @@ cert-host-scraper list your-domain.com
 ```
 
 Pass `--help` to either command for a full list of options.
+## MCP Server Setup
+
+To use cert-host-scraper as a Model Context Protocol (MCP) server with Claude Desktop or other MCP clients, add it to your config:
+
+**Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json` or equivalent):
+```json
+{
+  "mcpServers": {
+    "cert-host-scraper": {
+      "command": "cert-host-scraper",
+      "args": ["mcp", "--stdio"]
+    }
+  }
+}
+```
+
+The MCP server exposes two tools:
+- **`search_certificates`**: Search CT logs and probe each URL (domain required; provider defaults to certkit.io)
+- **`list_certificates`**: List CT log URLs without probing (domain required; provider defaults to certkit.io)
+
+After saving config, restart Claude Desktop to load the server.
+
 
 ## Development
 
@@ -54,6 +76,8 @@ Requires [uv][0] and Python 3.10+.
 uv sync
 uv run python -m cert_host_scraper.cli
 ```
+
+**MCP Development:** See [MCP Server Setup](#mcp-server-setup) above for configuring and testing the MCP server during development.
 
 ### Testing
 
