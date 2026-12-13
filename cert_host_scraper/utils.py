@@ -6,4 +6,6 @@ def strip_url(url: str) -> str:
     netloc = parts.netloc or parts.path.split("/", 1)[0]
     if netloc.lower().startswith("www."):
         netloc = netloc[4:]
+    if not netloc:
+        raise ValueError(f"Invalid domain: could not extract hostname from '{url}'")
     return netloc

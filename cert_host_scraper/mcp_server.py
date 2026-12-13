@@ -46,7 +46,7 @@ def _validate_params(domain: str, provider: str, is_search: bool = True) -> str 
     return None
 
 
-def _search_certificates(
+def _search_certificates(  # noqa: PLR0911
     domain: str,
     provider: str = "certkit.io",
     timeout: int = 2,
@@ -59,13 +59,19 @@ def _search_certificates(
     logger.info(f"Searching certificates for domain={domain} with provider={provider}")
 
     # Validate parameters
-    domain = strip_url(domain)
+    try:
+        domain = strip_url(domain)
+    except ValueError as e:
+        return _error_response(str(e), is_search=True)
+
     error = _validate_params(domain, provider, is_search=True)
     if error:
         return error
+
     if timeout < 1 or batch_size < 1:
         return _error_response("timeout and batch_size must be at least 1")
 
+    # Initialize provider
     try:
         provider_cls = PROVIDERS[provider]()
     except Exception as e:
@@ -151,7 +157,10 @@ def _list_certificates(
     logger.info(f"Listing certificates for domain={domain} with provider={provider}")
 
     # Validate parameters
-    domain = strip_url(domain)
+    try:
+        domain = strip_url(domain)
+    except ValueError as e:
+        return _error_response(str(e), is_search=False)
     error = _validate_params(domain, provider, is_search=False)
     if error:
         return error
