@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-26.04
     strategy:
       matrix:
-        python-version: ['3.14', '3.13', '3.12', '3.11', '3.10']
+        python-version: ['3.15', '3.14', '3.13', '3.12', '3.11', '3.10']
     steps:
     - uses: actions/checkout@v7
     - uses: jdx/mise-action@v5
