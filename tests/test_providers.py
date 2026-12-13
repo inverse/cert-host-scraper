@@ -26,15 +26,17 @@ class TestFetchUrls(TestCase):
         results = providers.CrtSh().fetch_urls(
             "google.com", Options(timeout=2, clean=True)
         )
-        self.assertEqual(53, len(results))
+        self.assertEqual(194, len(results))
         self.assertIn("https://www.google.com", results)
+        # Verify that names from name_value (SANs) are included
+        self.assertIn("https://accounts.flexpack.google.com", results)
 
     @my_vcr.use_cassette("google.com.yaml")
     def test_fetch_urls_clean_false(self):
         results = providers.CrtSh().fetch_urls(
             "google.com", Options(timeout=2, clean=False)
         )
-        self.assertEqual(60, len(results))
+        self.assertEqual(405, len(results))
         self.assertIn("https://*.mail.google.com", results)
 
 
