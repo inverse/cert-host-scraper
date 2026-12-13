@@ -8,8 +8,7 @@ from functools import partial
 from typing import Any
 
 import anyio
-from mcp.server import Server
-from mcp.types import TextContent, Tool
+from mcp.server import MCPServer
 
 from cert_host_scraper.providers import CertKit, CrtSh
 from cert_host_scraper.scraper import Options, process_urls
@@ -45,90 +44,6 @@ def _validate_params(domain: str, provider: str, is_search: bool = True) -> str 
         )
 
     return None
-
-
-def _build_search_certificates_tool() -> Tool:
-    """Define the search_certificates tool."""
-    return Tool(
-        name="search_certificates",
-        description="Search certificate transparency logs for a domain, probe each URL found, and return structured results",
-        inputSchema={
-            "type": "object",
-            "properties": {
-                "domain": {
-                    "type": "string",
-                    "description": "The domain to search for",
-                },
-                "provider": {
-                    "type": "string",
-                    "enum": ["crt.sh", "certkit.io"],
-                    "description": "The certificate transparency log provider",
-                    "default": "certkit.io",
-                },
-                "timeout": {
-                    "type": "integer",
-                    "description": "Timeout in seconds for each probe request",
-                    "default": 2,
-                    "minimum": 1,
-                },
-                "batch_size": {
-                    "type": "integer",
-                    "description": "Number of concurrent requests",
-                    "default": 10,
-                    "minimum": 1,
-                },
-                "filter_status": {
-                    "type": "integer",
-                    "description": "Optional HTTP status code to filter results (e.g., 200, 403)",
-                },
-                "filter_error": {
-                    "type": "string",
-                    "enum": ["dns", "tls", "refused", "timeout", "other"],
-                    "description": "Optional probe error type to filter results",
-                },
-                "clean": {
-                    "type": "boolean",
-                    "description": "Skip wildcard entries (e.g. *.example.com), which cannot be probed",
-                    "default": True,
-                },
-            },
-            "required": ["domain"],
-        },
-    )
-
-
-def _build_list_certificates_tool() -> Tool:
-    """Define the list_certificates tool."""
-    return Tool(
-        name="list_certificates",
-        description="List URLs from certificate transparency logs for a domain without probing",
-        inputSchema={
-            "type": "object",
-            "properties": {
-                "domain": {
-                    "type": "string",
-                    "description": "The domain to search for",
-                },
-                "provider": {
-                    "type": "string",
-                    "enum": ["crt.sh", "certkit.io"],
-                    "description": "The certificate transparency log provider",
-                    "default": "certkit.io",
-                },
-                "clean": {
-                    "type": "boolean",
-                    "description": "Skip wildcard entries (e.g. *.example.com)",
-                    "default": True,
-                },
-                "strip": {
-                    "type": "boolean",
-                    "description": "Return bare hostnames (no https:// scheme), deduplicated and sorted",
-                    "default": False,
-                },
-            },
-            "required": ["domain"],
-        },
-    )
 
 
 def _search_certificates(
@@ -277,7 +192,9 @@ def _list_certificates(
         )
 
 
-async def handle_call_tool(server: Server, name: str, arguments: dict[str, Any]) -> str:
+async def handle_call_tool(
+    server: MCPServer, name: str, arguments: dict[str, Any]
+) -> str:
     """Handle tool calls from the MCP client."""
     if name == "search_certificates":
         # Sync work (blocking HTTP + asyncio.run) must not run on the server's loop.
@@ -307,21 +224,22 @@ async def handle_call_tool(server: Server, name: str, arguments: dict[str, Any])
         return json.dumps({"error": f"Unknown tool: {name}"})
 
 
-def create_server() -> Server:
+def create_server() -> MCPServer:
     """Create and configure the MCP server."""
-    server = Server("cert-host-scraper")
+    server = MCPServer("cert-host-scraper")
 
-    # Register tools
-    @server.list_tools()
-    async def list_tools():
-        return [
-            _build_search_certificates_tool(),
-            _build_list_certificates_tool(),
-        ]
+    @server.tool()
+    async def search_certificates(domain: str, provider: str = "crt.sh") -> str:
+        """Search for certificates for a domain."""
+        return await handle_call_tool(
+            server, "search_certificates", {"domain": domain, "provider": provider}
+        )
 
-    @server.call_tool()
-    async def call_tool(name: str, arguments: dict[str, Any]):
-        result = await handle_call_tool(server, name, arguments)
-        return [TextContent(type="text", text=result)]
+    @server.tool()
+    async def list_certificates(domain: str, provider: str = "crt.sh") -> str:
+        """List certificates for a domain."""
+        return await handle_call_tool(
+            server, "list_certificates", {"domain": domain, "provider": provider}
+        )
 
     return server

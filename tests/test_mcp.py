@@ -6,7 +6,7 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from mcp.shared.memory import create_connected_server_and_client_session
+from mcp import Client
 from mcp.types import TextContent
 
 from cert_host_scraper.mcp_server import (
@@ -486,7 +486,7 @@ class TestServerCreation(TestCase):
 
 
 async def _call(name: str, arguments: dict) -> dict:
-    async with create_connected_server_and_client_session(create_server()) as client:
+    async with Client(create_server(), raise_exceptions=True) as client:
         result = await client.call_tool(name, arguments)
     content = result.content[0]
     assert isinstance(content, TextContent)
@@ -494,7 +494,7 @@ async def _call(name: str, arguments: dict) -> dict:
 
 
 async def test_server_lists_tools():
-    async with create_connected_server_and_client_session(create_server()) as client:
+    async with Client(create_server(), raise_exceptions=True) as client:
         tools = await client.list_tools()
     assert {t.name for t in tools.tools} == {"search_certificates", "list_certificates"}
 
