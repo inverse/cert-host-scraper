@@ -48,7 +48,7 @@ def _validate_params(domain: str, provider: str, is_search: bool = True) -> str 
 
 def _search_certificates(  # noqa: PLR0911
     domain: str,
-    provider: str = "certkit.io",
+    provider: str,
     timeout: int = 2,
     batch_size: int = 10,
     filter_status: int | None = None,
@@ -149,7 +149,7 @@ def _search_certificates(  # noqa: PLR0911
 
 def _list_certificates(
     domain: str,
-    provider: str = "certkit.io",
+    provider: str,
     clean: bool = True,
     strip: bool = False,
 ) -> str:
