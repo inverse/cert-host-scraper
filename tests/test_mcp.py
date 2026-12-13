@@ -6,7 +6,8 @@ import json
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-import pytest
+from mcp.shared.memory import create_connected_server_and_client_session
+from mcp.types import TextContent
 
 from cert_host_scraper.mcp_server import (
     _list_certificates,
@@ -402,10 +403,40 @@ class TestServerCreation(TestCase):
         self.assertIsNotNone(server)
         self.assertEqual(server.name, "cert-host-scraper")
 
-    @pytest.mark.asyncio
-    async def test_server_tools(self):
-        """Test that server has the expected tools."""
-        server = create_server()
-        # We can't directly test list_tools without full async setup,
-        # but we can verify the server is created properly
-        self.assertIsNotNone(server)
+
+async def _call(name: str, arguments: dict) -> dict:
+    async with create_connected_server_and_client_session(create_server()) as client:
+        result = await client.call_tool(name, arguments)
+    content = result.content[0]
+    assert isinstance(content, TextContent)
+    return json.loads(content.text)
+
+
+async def test_server_lists_tools():
+    async with create_connected_server_and_client_session(create_server()) as client:
+        tools = await client.list_tools()
+    assert {t.name for t in tools.tools} == {"search_certificates", "list_certificates"}
+
+
+async def test_server_search_certificates_runs_inside_event_loop():
+    with (
+        patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {
+                "crt.sh": Mock(
+                    return_value=create_mock_provider(["https://example.com"])
+                )
+            },
+        ),
+        patch(
+            "cert_host_scraper.scraper.fetch_site_information",
+            return_value=(200, None),
+        ),
+    ):
+        result = await _call(
+            "search_certificates", {"domain": "example.com", "provider": "crt.sh"}
+        )
+    assert "error" not in result
+    assert result["results"] == [
+        {"url": "https://example.com", "status_code": 200, "probe_error": None}
+    ]

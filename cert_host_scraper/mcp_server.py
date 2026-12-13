@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import logging
+from functools import partial
 from typing import Any
 
+import anyio
 from mcp.server import Server
 from mcp.types import TextContent, Tool
 
@@ -267,20 +269,27 @@ def _list_certificates(
 async def handle_call_tool(server: Server, name: str, arguments: dict[str, Any]) -> str:
     """Handle tool calls from the MCP client."""
     if name == "search_certificates":
-        return _search_certificates(
-            domain=arguments.get("domain", ""),
-            provider=arguments.get("provider", "certkit.io"),
-            timeout=arguments.get("timeout", 2),
-            batch_size=arguments.get("batch_size", 10),
-            filter_status=arguments.get("filter_status"),
-            filter_error=arguments.get("filter_error"),
+        # Sync work (blocking HTTP + asyncio.run) must not run on the server's loop.
+        return await anyio.to_thread.run_sync(
+            partial(
+                _search_certificates,
+                domain=arguments.get("domain", ""),
+                provider=arguments.get("provider", "certkit.io"),
+                timeout=arguments.get("timeout", 2),
+                batch_size=arguments.get("batch_size", 10),
+                filter_status=arguments.get("filter_status"),
+                filter_error=arguments.get("filter_error"),
+            )
         )
     elif name == "list_certificates":
-        return _list_certificates(
-            domain=arguments.get("domain", ""),
-            provider=arguments.get("provider", "certkit.io"),
-            clean=arguments.get("clean", False),
-            strip=arguments.get("strip", False),
+        return await anyio.to_thread.run_sync(
+            partial(
+                _list_certificates,
+                domain=arguments.get("domain", ""),
+                provider=arguments.get("provider", "certkit.io"),
+                clean=arguments.get("clean", False),
+                strip=arguments.get("strip", False),
+            )
         )
     else:
         return json.dumps({"error": f"Unknown tool: {name}"})
