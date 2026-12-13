@@ -329,10 +329,28 @@ class TestCliGroup(TestCase):
     def test_cli_with_debug(self, mock_fetch_site: Mock):
         """Verify that --debug flag enables debug-level logging output."""
         mock_fetch_site.return_value = []
-        # Reset logging state to ensure our handler is used
         root = logging.getLogger()
+
+        # Save original state for cleanup
+        original_handlers = root.handlers[:]
+        original_level = root.level
+
+        # Remove existing handlers to test handler creation
         for handler in root.handlers[:]:
             root.removeHandler(handler)
+
+        def restore_logging():
+            """Restore original logging state and clean up any handlers added by CLI."""
+            # Remove any handlers the CLI added (bound to closed stream)
+            for handler in root.handlers[:]:
+                if handler not in original_handlers:
+                    root.removeHandler(handler)
+            # Restore original handlers and level
+            for handler in original_handlers:
+                root.addHandler(handler)
+            root.setLevel(original_level)
+
+        self.addCleanup(restore_logging)
 
         runner = CliRunner()
         result = runner.invoke(cli, ["--debug", "search", "example.com"])
