@@ -63,7 +63,10 @@ class TestSearchCertificates(TestCase):
 
     def test_search_certificates_normalises_domain_and_skips_wildcards(self):
         """Domain is stripped like the CLI; real provider drops wildcards by default."""
-        rows = [{"common_name": "*.example.com"}, {"common_name": "example.com"}]
+        rows = [
+            {"common_name": "*.example.com", "name_value": ""},
+            {"common_name": "example.com", "name_value": ""},
+        ]
         with (
             patch(
                 "cert_host_scraper.providers.CrtSh.fetch_site", return_value=rows
