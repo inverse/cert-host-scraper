@@ -39,7 +39,7 @@ def _validate_params(domain: str, provider: str, is_search: bool = True) -> str 
     if provider not in PROVIDERS:
         logger.warning(f"Provider validation failed: unknown provider '{provider}'")
         return _error_response(
-            f"Unknown provider: {provider}. Must be one of: crt.sh, certkit.io",
+            f"Unknown provider: {provider}. Must be one of: {', '.join(PROVIDERS.keys())}",
             is_search,
         )
 
