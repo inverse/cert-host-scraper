@@ -48,7 +48,7 @@ def _validate_params(domain: str, provider: str, is_search: bool = True) -> str 
 
 def _search_certificates(
     domain: str,
-    provider: str,
+    provider: str = "certkit.io",
     timeout: int = 2,
     batch_size: int = 10,
     filter_status: int | None = None,
@@ -143,7 +143,7 @@ def _search_certificates(
 
 def _list_certificates(
     domain: str,
-    provider: str,
+    provider: str = "certkit.io",
     clean: bool = True,
     strip: bool = False,
 ) -> str:
@@ -229,14 +229,14 @@ def create_server() -> MCPServer:
     server = MCPServer("cert-host-scraper")
 
     @server.tool()
-    async def search_certificates(domain: str, provider: str = "crt.sh") -> str:
+    async def search_certificates(domain: str, provider: str = "certkit.io") -> str:
         """Search for certificates for a domain."""
         return await handle_call_tool(
             server, "search_certificates", {"domain": domain, "provider": provider}
         )
 
     @server.tool()
-    async def list_certificates(domain: str, provider: str = "crt.sh") -> str:
+    async def list_certificates(domain: str, provider: str = "certkit.io") -> str:
         """List certificates for a domain."""
         return await handle_call_tool(
             server, "list_certificates", {"domain": domain, "provider": provider}
