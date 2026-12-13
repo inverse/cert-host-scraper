@@ -46,7 +46,7 @@ def _validate_params(domain: str, provider: str, is_search: bool = True) -> str 
     return None
 
 
-def _search_certificates(
+def _search_certificates(  # noqa: PLR0911
     domain: str,
     provider: str,
     timeout: int = 2,
@@ -59,13 +59,19 @@ def _search_certificates(
     logger.info(f"Searching certificates for domain={domain} with provider={provider}")
 
     # Validate parameters
-    domain = strip_url(domain)
+    try:
+        domain = strip_url(domain)
+    except ValueError as e:
+        return _error_response(str(e), is_search=True)
+
     error = _validate_params(domain, provider, is_search=True)
     if error:
         return error
+
     if timeout < 1 or batch_size < 1:
         return _error_response("timeout and batch_size must be at least 1")
 
+    # Initialize provider
     try:
         provider_cls = PROVIDERS[provider]()
     except Exception as e:
@@ -151,7 +157,10 @@ def _list_certificates(
     logger.info(f"Listing certificates for domain={domain} with provider={provider}")
 
     # Validate parameters
-    domain = strip_url(domain)
+    try:
+        domain = strip_url(domain)
+    except ValueError as e:
+        return _error_response(str(e), is_search=False)
     error = _validate_params(domain, provider, is_search=False)
     if error:
         return error
@@ -229,14 +238,14 @@ def create_server() -> MCPServer:
     server = MCPServer("cert-host-scraper")
 
     @server.tool()
-    async def search_certificates(domain: str, provider: str = "crt.sh") -> str:
+    async def search_certificates(domain: str, provider: str = "certkit.io") -> str:
         """Search for certificates for a domain."""
         return await handle_call_tool(
             server, "search_certificates", {"domain": domain, "provider": provider}
         )
 
     @server.tool()
-    async def list_certificates(domain: str, provider: str = "crt.sh") -> str:
+    async def list_certificates(domain: str, provider: str = "certkit.io") -> str:
         """List certificates for a domain."""
         return await handle_call_tool(
             server, "list_certificates", {"domain": domain, "provider": provider}
