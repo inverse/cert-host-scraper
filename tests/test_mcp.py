@@ -208,7 +208,7 @@ class TestSearchCertificates(TestCase):
 
         result_json = json.loads(result)
         self.assertIn("error", result_json)
-        self.assertIn("timeout must be at least 1 second", result_json["error"])
+        self.assertIn("timeout and batch_size must be at least 1", result_json["error"])
         self.assertEqual(result_json["results"], [])
 
     def test_search_certificates_batch_size_zero(self):
@@ -221,7 +221,7 @@ class TestSearchCertificates(TestCase):
 
         result_json = json.loads(result)
         self.assertIn("error", result_json)
-        self.assertIn("batch_size must be at least 1", result_json["error"])
+        self.assertIn("timeout and batch_size must be at least 1", result_json["error"])
         self.assertEqual(result_json["results"], [])
 
     def test_search_certificates_provider_init_error(self):

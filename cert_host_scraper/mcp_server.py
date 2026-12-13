@@ -139,14 +139,8 @@ def _search_certificates(
     error = _validate_params(domain, provider, is_search=True)
     if error:
         return error
-    # Validate timeout and batch_size
     if timeout < 1 or batch_size < 1:
-        errors = []
-        if timeout < 1:
-            errors.append("timeout must be at least 1 second")
-        if batch_size < 1:
-            errors.append("batch_size must be at least 1")
-        return _error_response("; ".join(errors), is_search=True)
+        return _error_response("timeout and batch_size must be at least 1")
 
     try:
         provider_cls = PROVIDERS[provider]()
