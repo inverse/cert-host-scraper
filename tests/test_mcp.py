@@ -61,6 +61,27 @@ class TestSearchCertificates(TestCase):
             self.assertEqual(result_json["results"][1]["status_code"], 403)
             self.assertIn("Probed 2 URLs", result_json["summary"])
 
+    def test_search_certificates_normalises_domain_and_skips_wildcards(self):
+        """Domain is stripped like the CLI; real provider drops wildcards by default."""
+        rows = [{"common_name": "*.example.com"}, {"common_name": "example.com"}]
+        with (
+            patch(
+                "cert_host_scraper.providers.CrtSh.fetch_site", return_value=rows
+            ) as mock_site,
+            patch(
+                "cert_host_scraper.scraper.fetch_site_information",
+                return_value=(200, None),
+            ) as mock_fetch,
+        ):
+            result = json.loads(
+                _search_certificates(
+                    domain="https://www.example.com", provider="crt.sh"
+                )
+            )
+        self.assertEqual([r["url"] for r in result["results"]], ["https://example.com"])
+        mock_fetch.assert_called_once_with("https://example.com", 2)
+        mock_site.assert_called_once_with("example.com")
+
     def test_search_certificates_with_error(self):
         """Test search with probe errors."""
         with (
@@ -290,9 +311,40 @@ class TestListCertificates(TestCase):
             )
 
             result_json = json.loads(result)
-            self.assertEqual(len(result_json["urls"]), 2)
-            # Strip should remove protocol
-            self.assertTrue(all("://" not in url for url in result_json["urls"]))
+            self.assertEqual(result_json["urls"], ["example.com", "www.example.com"])
+
+    def test_list_certificates_strip_dedupes(self):
+        """Strip removes only the scheme, then dedupes and sorts."""
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {
+                "crt.sh": Mock(
+                    return_value=create_mock_provider(
+                        [
+                            "https://b.example.com",
+                            "https://a.example.com",
+                            "https://b.example.com",
+                        ]
+                    )
+                )
+            },
+        ):
+            result = json.loads(
+                _list_certificates(domain="example.com", provider="crt.sh", strip=True)
+            )
+            self.assertEqual(result["urls"], ["a.example.com", "b.example.com"])
+
+    def test_list_certificates_normalises_domain_and_cleans_by_default(self):
+        """Input domain is stripped like the CLI and wildcards are cleaned by default."""
+        provider = create_mock_provider([])
+        with patch(
+            "cert_host_scraper.mcp_server.PROVIDERS",
+            {"crt.sh": Mock(return_value=provider)},
+        ):
+            _list_certificates(domain="https://www.example.com", provider="crt.sh")
+        domain, options = provider.fetch_urls.call_args.args
+        self.assertEqual(domain, "example.com")
+        self.assertTrue(options.clean)
 
     def test_list_certificates_invalid_provider(self):
         """Test list with invalid provider."""

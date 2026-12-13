@@ -84,6 +84,11 @@ def _build_search_certificates_tool() -> Tool:
                     "enum": ["dns", "tls", "refused", "timeout", "other"],
                     "description": "Optional probe error type to filter results",
                 },
+                "clean": {
+                    "type": "boolean",
+                    "description": "Skip wildcard entries (e.g. *.example.com), which cannot be probed",
+                    "default": True,
+                },
             },
             "required": ["domain"],
         },
@@ -110,12 +115,12 @@ def _build_list_certificates_tool() -> Tool:
                 },
                 "clean": {
                     "type": "boolean",
-                    "description": "Remove query parameters from URLs",
-                    "default": False,
+                    "description": "Skip wildcard entries (e.g. *.example.com)",
+                    "default": True,
                 },
                 "strip": {
                     "type": "boolean",
-                    "description": "Strip protocol from URLs",
+                    "description": "Return bare hostnames (no https:// scheme), deduplicated and sorted",
                     "default": False,
                 },
             },
@@ -131,11 +136,13 @@ def _search_certificates(
     batch_size: int = 10,
     filter_status: int | None = None,
     filter_error: str | None = None,
+    clean: bool = True,
 ) -> str:
     """Search certificates and probe URLs."""
     logger.info(f"Searching certificates for domain={domain} with provider={provider}")
 
     # Validate parameters
+    domain = strip_url(domain)
     error = _validate_params(domain, provider, is_search=True)
     if error:
         return error
@@ -153,7 +160,7 @@ def _search_certificates(
         )
 
     try:
-        options = Options(timeout=timeout, clean=False)
+        options = Options(timeout=timeout, clean=clean)
 
         # Fetch URLs from the provider
         urls = provider_cls.fetch_urls(domain, options)
@@ -218,13 +225,14 @@ def _search_certificates(
 def _list_certificates(
     domain: str,
     provider: str,
-    clean: bool = False,
+    clean: bool = True,
     strip: bool = False,
 ) -> str:
     """List certificate URLs without probing."""
     logger.info(f"Listing certificates for domain={domain} with provider={provider}")
 
     # Validate parameters
+    domain = strip_url(domain)
     error = _validate_params(domain, provider, is_search=False)
     if error:
         return error
@@ -246,9 +254,8 @@ def _list_certificates(
         # Fetch URLs from the provider
         urls = provider_cls.fetch_urls(domain, options)
 
-        # Strip protocol if requested
         if strip:
-            urls = [strip_url(url) for url in urls]
+            urls = sorted({url.split("://", 1)[-1] for url in urls})
 
         return json.dumps(
             {
@@ -279,6 +286,7 @@ async def handle_call_tool(server: Server, name: str, arguments: dict[str, Any])
                 batch_size=arguments.get("batch_size", 10),
                 filter_status=arguments.get("filter_status"),
                 filter_error=arguments.get("filter_error"),
+                clean=arguments.get("clean", True),
             )
         )
     elif name == "list_certificates":
@@ -287,7 +295,7 @@ async def handle_call_tool(server: Server, name: str, arguments: dict[str, Any])
                 _list_certificates,
                 domain=arguments.get("domain", ""),
                 provider=arguments.get("provider", "certkit.io"),
-                clean=arguments.get("clean", False),
+                clean=arguments.get("clean", True),
                 strip=arguments.get("strip", False),
             )
         )
