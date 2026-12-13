@@ -23,3 +23,12 @@ repos:
   rev: v1.4.0
   hooks:
     - id: ty-check
+- repo: local
+  hooks:
+  - id: pytest
+    name: pytest
+    entry: uv run pytest
+    language: system
+    stages: [pre-push]
+    pass_filenames: false
+    always_run: true
