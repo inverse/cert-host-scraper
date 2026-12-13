@@ -22,3 +22,16 @@ class TestStripUrl(TestCase):
 
     def test_case_insensitive_scheme_and_www(self):
         self.assertEqual("Example.COM", strip_url("HTTPS://WWW.Example.COM/Path?q=1"))
+
+    def test_raises_on_empty_domain(self):
+        with self.assertRaises(ValueError):
+            strip_url("")
+
+    def test_raises_on_whitespace_only_domain(self):
+        # "/" → empty after split
+        with self.assertRaises(ValueError):
+            strip_url("/")
+
+    def test_raises_on_www_only_domain(self):
+        with self.assertRaises(ValueError):
+            strip_url("www.")
