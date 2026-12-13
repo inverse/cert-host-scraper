@@ -97,6 +97,16 @@ class TestSearch(TestCase):
         result = runner.invoke(search, ["example.com", "--output", "csv"])
         self.assertEqual(result.exit_code, 2)
 
+    def test_search_timeout_zero(self):
+        runner = CliRunner()
+        result = runner.invoke(search, ["example.com", "--timeout", "0"])
+        self.assertEqual(result.exit_code, 2)
+
+    def test_search_batch_size_zero(self):
+        runner = CliRunner()
+        result = runner.invoke(search, ["example.com", "--batch-size", "0"])
+        self.assertEqual(result.exit_code, 2)
+
 
 class TestSearchSuccess(TestCase):
     @patch("cert_host_scraper.cli.process_urls")

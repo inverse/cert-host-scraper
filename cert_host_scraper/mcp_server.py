@@ -67,11 +67,13 @@ def _build_search_certificates_tool() -> Tool:
                     "type": "integer",
                     "description": "Timeout in seconds for each probe request",
                     "default": 2,
+                    "minimum": 1,
                 },
                 "batch_size": {
                     "type": "integer",
                     "description": "Number of concurrent requests",
                     "default": 10,
+                    "minimum": 1,
                 },
                 "filter_status": {
                     "type": "integer",
@@ -137,6 +139,14 @@ def _search_certificates(
     error = _validate_params(domain, provider, is_search=True)
     if error:
         return error
+    # Validate timeout and batch_size
+    if timeout < 1 or batch_size < 1:
+        errors = []
+        if timeout < 1:
+            errors.append("timeout must be at least 1 second")
+        if batch_size < 1:
+            errors.append("batch_size must be at least 1")
+        return _error_response("; ".join(errors), is_search=True)
 
     try:
         provider_cls = PROVIDERS[provider]()

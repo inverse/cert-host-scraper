@@ -198,6 +198,32 @@ class TestSearchCertificates(TestCase):
         self.assertIn("Domain is required", result_json["error"])
         self.assertEqual(result_json["results"], [])
 
+    def test_search_certificates_timeout_zero(self):
+        """Test search with timeout set to 0."""
+        result = _search_certificates(
+            domain="example.com",
+            provider="crt.sh",
+            timeout=0,
+        )
+
+        result_json = json.loads(result)
+        self.assertIn("error", result_json)
+        self.assertIn("timeout must be at least 1 second", result_json["error"])
+        self.assertEqual(result_json["results"], [])
+
+    def test_search_certificates_batch_size_zero(self):
+        """Test search with batch_size set to 0."""
+        result = _search_certificates(
+            domain="example.com",
+            provider="crt.sh",
+            batch_size=0,
+        )
+
+        result_json = json.loads(result)
+        self.assertIn("error", result_json)
+        self.assertIn("batch_size must be at least 1", result_json["error"])
+        self.assertEqual(result_json["results"], [])
+
     def test_search_certificates_provider_init_error(self):
         """Test search with provider initialization error."""
         with patch(

@@ -217,11 +217,17 @@ def cli(debug: bool):
     help="HTTP status code or failure class (dns, tls, refused, timeout, other) to filter on",
     callback=validate_result,
 )
-@click.option("--timeout", help="Seconds before timing out on each request", default=2)
+@click.option(
+    "--timeout",
+    help="Seconds before timing out on each request",
+    default=2,
+    type=click.IntRange(min=1),
+)
 @click.option(
     "--batch-size",
     help="Number of URLs to process at once",
     default=20,
+    type=click.IntRange(min=1),
 )
 @click.option(
     "--output", type=click.Choice(Output.values()), required=False, default="table"
