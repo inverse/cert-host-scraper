@@ -72,13 +72,12 @@ class CrtSh(Provider):
     def scrape_urls(self, results: list[dict], options: Options) -> list[str]:
         total_urls = []
         for result in results:
-            common_name = result["common_name"]
-
-            if options.clean and "*" in common_name:
-                continue
-
-            total_urls.append(f"https://{common_name}")
-
+            names = {result["common_name"], *result["name_value"].split("\n")}
+            for name in names:
+                n = name.strip().lower()
+                if not n or (options.clean and "*" in n):
+                    continue
+                total_urls.append(f"https://{n}")
         return list(set(total_urls))
 
 
@@ -118,9 +117,10 @@ class CertKit(Provider):
         total_urls = []
         for result in results:
             for name in result["dnsNames"]:
-                if options.clean and "*" in name:
+                n = name.lower()
+                if options.clean and "*" in n:
                     continue
 
-                total_urls.append(f"https://{name}")
+                total_urls.append(f"https://{n}")
 
         return list(set(total_urls))
