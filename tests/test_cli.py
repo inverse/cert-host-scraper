@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 from unittest import TestCase
 from unittest.mock import Mock, patch
@@ -324,9 +325,17 @@ class TestList(TestCase):
 class TestCliGroup(TestCase):
     """Cover the cli() group callback path via --debug."""
 
-    @patch("cert_host_scraper.providers.Provider.fetch_urls")
-    def test_cli_with_debug(self, mock_fetch_urls: Mock):
-        mock_fetch_urls.return_value = []
+    @patch("cert_host_scraper.providers.CertKit.fetch_site")
+    def test_cli_with_debug(self, mock_fetch_site: Mock):
+        """Verify that --debug flag enables debug-level logging output."""
+        mock_fetch_site.return_value = []
+        # Reset logging state to ensure our handler is used
+        root = logging.getLogger()
+        for handler in root.handlers[:]:
+            root.removeHandler(handler)
+
         runner = CliRunner()
         result = runner.invoke(cli, ["--debug", "search", "example.com"])
         self.assertEqual(result.exit_code, 0)
+        # Debug message should appear in output when --debug is used
+        self.assertIn("Found 0 results for example.com", result.output)

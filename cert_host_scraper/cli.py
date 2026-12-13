@@ -207,7 +207,15 @@ def _source_options(f: Callable) -> Callable:
 @click.version_option(__version__, message="%(version)s")
 def cli(debug: bool):
     log_level = logging.DEBUG if debug else logging.INFO
-    logging.getLogger().setLevel(log_level)
+    root_logger = logging.getLogger()
+    root_logger.setLevel(log_level)
+    # Add a handler if none exists (basicConfig is a no-op if handlers already exist)
+    if not root_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setLevel(log_level)
+        formatter = logging.Formatter("%(levelname)s:%(name)s:%(message)s")
+        handler.setFormatter(formatter)
+        root_logger.addHandler(handler)
 
 
 @cli.command()
