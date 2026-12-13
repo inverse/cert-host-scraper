@@ -8,9 +8,7 @@ from importlib.metadata import version
 
 __version__ = version("cert-host-scraper")
 
-import anyio
 import click
-from mcp.server.stdio import stdio_server
 from requests import RequestException
 from rich import box
 from rich.console import Console
@@ -314,14 +312,8 @@ def mcp(stdio: bool):
         click.echo("Error: --stdio flag is required", err=True)
         sys.exit(1)
 
-    async def serve():
-        server = create_server()
-        async with stdio_server() as (read_stream, write_stream):
-            await server.run(
-                read_stream, write_stream, server.create_initialization_options()
-            )
-
-    anyio.run(serve)
+    server = create_server()
+    server.run()
 
 
 if __name__ == "__main__":  # pragma: no cover
