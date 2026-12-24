@@ -40,7 +40,7 @@ dev = [
     "pytest-asyncio>=1.4.0",
     "pytest-cov>=7.0.0,<8",
     "pytest-socket>=0.8,<0.9",
-    "vcrpy>=9.4.2,<10",
+    "vcrpy>=10,<11",
 ]
 
 [build-system]
