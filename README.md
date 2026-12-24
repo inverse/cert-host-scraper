@@ -8,7 +8,7 @@
 [![CI](https://github.com/inverse/cert-host-scraper/actions/workflows/ci.yml/badge.svg)](https://github.com/inverse/cert-host-scraper/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/github/inverse/cert-host-scraper/graph/badge.svg?token=TLO58M5UC5)](https://codecov.io/github/inverse/cert-host-scraper)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
-![Static Badge](https://img.shields.io/badge/type%20checked-mypy-039dfc)
+![Static Badge](https://img.shields.io/badge/type%20checked-ty-039dfc)
 
 Search certificate transparency logs - via [crt.sh](https://crt.sh) or [certkit.io](https://www.certkit.io) - for hostnames matching a keyword. Each result is probed and shown with its HTTP status code or failure class, and results can be filtered by status code or error type, with output as a table or JSON.
 
